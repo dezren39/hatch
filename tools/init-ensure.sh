@@ -235,6 +235,15 @@ fi
   fi
 } 2>/dev/null || true
 
+# --- git credential helper -> fleet gh (2026-11-25, hatch-personal#114) ---
+# ~/.gitconfig's credential helper pointed at /usr/bin/gh, whose
+# personal-token login a recycle wipes, breaking plain `git push`
+# until every caller passed the fleet helper inline. Assert the
+# fleet route in both global git configs; the logic is shared with
+# felix-ensure.sh step 8 in git-credential-ensure.sh. Best-effort:
+# never prints, never changes the exit contract.
+"$HOME/tools/git-credential-ensure.sh" >/dev/null 2>&1 || true
+
 # --- Warm check: marker matches this boot AND backstop timer installed ---
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown)
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER" 2>/dev/null || echo none)" = "$BOOT_ID" ] \
