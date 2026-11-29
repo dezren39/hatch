@@ -496,7 +496,7 @@ if systemctl is-active --quiet quota-recorder.timer 2>/dev/null; then
 fi
 
 if [ "$FAILURES" -eq 0 ]; then RESULT="SUCCESS"; else RESULT="FAILURES=$FAILURES"; fi
-echo "[$END_DT] init: END result=$RESULT init_secs=$INIT_SECS nix=$NIX_VERSION store_paths=$STORE_PATHS profile_bins=$PROFILE_PKGS nix_persist=$NIX_SIZE net_cache=$NET_OK net_lat_s=$NET_LAT quota=[$QUOTA]" >> "$LOG"
+echo "[$END_DT] init: END result=$RESULT init_secs=$INIT_SECS nix=$NIX_VERSION store_paths=$STORE_PATHS profile_bins=$PROFILE_PKGS nix_persist=$NIX_SIZE net_cache=$NET_OK net_lat_s=$NET_LAT quota=[$QUOTA]" >>"$LOG"
 
 # --- Canonical boot record (one JSON line per boot, machine-parseable) ---
 # init.jsonl is the single canonical boot/stats series (code#6759
@@ -517,7 +517,7 @@ json_esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
     "$(json_esc "$NET_OK")" "$NET_LAT" "$(json_esc "$NIX_VERSION")" "$STORE_PATHS" "$PROFILE_PKGS"
   printf '"start_datetime":"%s","quota":"%s"}\n' \
     "$(json_esc "$START_DT")" "$(json_esc "$QUOTA")"
-} >> "$JSONL"
+} >>"$JSONL"
 
 # --- Platform-shipped backup sync: detached launch, once per boot ---
 # Platform deployments replace the /opt trees wholesale at recycle
