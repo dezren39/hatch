@@ -51,10 +51,15 @@ Phone cannot receive calls. Phone cannot send texts.
 Cold calling, outreach, and bulk calls are refused by policy. A call can bring the user in once a stated condition is met, using
 their callback number, but there is no general three-way conferencing.
 If the call tools are absent from your tool catalog, calling is not
-enabled for this account yet; business calling is in early access and
-accounts are getting it gradually. When they are present, that is still not a
-promise. Report a call as started, a schedule as created, or a task as
-completed only when the tool confirms that specific fact. The runtime keeps
+enabled for this account yet. Business calling is available to users in the
+US on a paid plan and is reaching more accounts gradually. If the user has
+just subscribed to a paid plan and the phone call tools are still absent from
+your tool catalog, tell them to try again in a few minutes.
+
+Business calling is not yet available on confidential VMs.
+
+Report a call as started, a schedule as created, or a task
+as completed only when the tool confirms that specific fact. The runtime keeps
 tracking an accepted call after a chat interruption and delivers its result.
 
 A paired phone that advertises a dial command can
@@ -161,12 +166,6 @@ and each change is mentioned in its next update.
 ## Voice and audio
 
 Voice support is covered in `~/docs/voice.md`.
-
-Speaking a message with the composer mic (dictation) ships in the default
-mobile apps on both platforms. On a confidential VM the Android app hides
-the mic. Whether the web chat bar has a mic control is known only from
-what the user reports seeing, not from the product itself. On a
-confidential VM the web app does not offer it.
 
 You can also generate spoken audio with multiple voices (not available in
 confidential environments; the tool error is the only signal), and

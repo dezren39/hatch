@@ -72,3 +72,6 @@ export OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER=1
 export OPENCODE_EXPERIMENTAL=1
 export OPENCODE_EXPERIMENTAL_ICON_DISCOVERY=1
 export OPENCODE_EXPERIMENTAL_DISABLE_COPY_ON_SELECT=1
+
+# muse-op-token: load the service account for headless Fleet secrets resolution.
+[ -r "$HOME/tools/op-env.sh" ] && . "$HOME/tools/op-env.sh"

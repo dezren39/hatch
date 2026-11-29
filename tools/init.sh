@@ -1,4 +1,6 @@
 #!/bin/bash
+# muse-bootstrap: bring the tailnet back after a recycle (scripts/muse/bootstrap.sh)
+[ -x /home/hatch/tools/muse-boot.sh ] && { /home/hatch/tools/muse-boot.sh || true; }
 # ~/tools/init.sh — boot/init restore for the agent sandbox.
 # Restores ephemeral state (system users, /nix symlink, wrappers, ...)
 # after the sandbox is recycled. Idempotent: safe to run any time; skips work
@@ -11,6 +13,7 @@ set -u
 LOG_DIR=/home/hatch/logs
 LOG=$LOG_DIR/init.log
 STATUS=$LOG_DIR/init-status
+JSONL=$LOG_DIR/init.jsonl
 MARKER=$LOG_DIR/.init-boot-id
 mkdir -p "$LOG_DIR"
 
@@ -26,10 +29,30 @@ BOOT_TIME=$(uptime -s 2>/dev/null || echo unknown)
 START_DT=$(date '+%Y-%m-%d %H:%M:%S %Z')
 START_EPOCH=$(date +%s)
 
-# --- Previous boot info (before we overwrite STATUS) ---
+# --- Previous boot info (from the canonical JSONL boot record) ---
+# init.jsonl is the single canonical boot record (code#6759 boot-record
+# fold): its last line is the previous boot's record. The legacy
+# init-status greps remain only as a fallback for a missing/unparseable
+# JSONL (pre-fold boots); init-status is no longer written.
 PREV_BOOT_ID="none"
 PREV_END="none"
-if [ -f "$STATUS" ]; then
+if [ -f "$JSONL" ]; then
+  PREV_REC=$(python3 -c '
+import json, sys
+try:
+    with open(sys.argv[1]) as f:
+        lines = [ln for ln in f if ln.strip()]
+    rec = json.loads(lines[-1])
+    print(rec.get("boot_id") or "none")
+    print(rec.get("ts") or "none")
+except Exception:
+    sys.exit(1)
+' "$JSONL" 2>/dev/null) && {
+    PREV_BOOT_ID=$(printf '%s\n' "$PREV_REC" | sed -n '1p')
+    PREV_END=$(printf '%s\n' "$PREV_REC" | sed -n '2p')
+  }
+fi
+if [ "$PREV_BOOT_ID" = "none" ] && [ -f "$STATUS" ]; then
   PREV_BOOT_ID=$(grep '^boot_id=' "$STATUS" 2>/dev/null | cut -d= -f2 || echo "none")
   PREV_END=$(grep '^end_datetime=' "$STATUS" 2>/dev/null | cut -d= -f2- || echo "none")
 fi
@@ -41,7 +64,7 @@ fi
 # the 2026-10-25 16:07 boot for ~40 min before any step ran, and Drew
 # ruled 2026-11-05 (code#5701) to drop even the detached replacement —
 # disk usage is covered by the code#5925 telemetry rollup instead.
-# Defaults are set now so the STATUS/JSONL keys always exist with
+# Defaults are set now so the JSONL boot-record keys always exist with
 # truthful values.
 KERNEL=$(uname -r 2>/dev/null || echo unknown)
 OS_VER=$(grep PRETTY_NAME /etc/os-release 2>/dev/null | cut -d'"' -f2 || echo unknown)
@@ -194,12 +217,16 @@ run_step "bash-wrapper" 120 bash /home/hatch/tools/install-bash-wrapper.sh
 # above (no daemon to serve them while mcpx autostart is off). Do not re-enable.
 # run_step "mcpx-servers" 900 bash /home/hatch/tools/install-mcpx-servers.sh
 run_step "go-check" 60 bash -c '[ -x /home/hatch/tools/go/bin/go ] && /home/hatch/tools/go/bin/go version'
-run_step "rust-check" 60 bash -c 'export CARGO_HOME=/home/hatch/tools/cargo RUSTUP_HOME=/home/hatch/tools/rustup; [ -x /home/hatch/tools/cargo/bin/cargo ] && /home/hatch/tools/cargo/bin/cargo --version'
+run_step "rust-check" 60 bash -c 'export CARGO_HOME=/home/hatch/tools/cargo RUSTUP_HOME=/home/hatch/tools/rustup; ([ -x /home/hatch/tools/bin/cargo ] && /home/hatch/tools/bin/cargo --version) || ([ -x /home/hatch/tools/cargo/bin/cargo ] && /home/hatch/tools/cargo/bin/cargo --version)'
+# NOTE (2026-11-22, xaltha): the toolchain lives at ~/tools/bin/cargo
+# (1.97.0); ~/tools/cargo/bin/cargo does not exist, so this step failed
+# every init run (FAILURES=1), which made the next init-ensure run burn
+# itself on the report-once exit-2 path before its prelude ran.
 # (future restore steps go here as run_step lines)
 run_step "services-verify" 900 bash /home/hatch/tools/verify-services.sh
 
 # --- Deferred telemetry (measured only after every restore step) ---
-# Every command bounded; the values land in STATUS/JSONL under the
+# Every command bounded; the values land in the JSONL boot record under the
 # same keys as always (nix_persist_size, net_cache, quota, ...). See
 # the snapshot comment near the top for why this no longer runs first.
 # nix-persist size: NOT measured here anymore (Drew ruling 2026-11-05,
@@ -208,7 +235,7 @@ run_step "services-verify" 900 bash /home/hatch/tools/verify-services.sh
 # nothing consumed the cache file, and the code#5925 telemetry rollup
 # covers disk usage via the cache-writer pattern. NIX_SIZE keeps its
 # truthful "unknown" default from the snapshot block above, so the
-# nix_persist_size key still lands in STATUS/JSONL.
+# nix_persist_size key still lands in the JSONL boot record.
 if timeout 10 curl -sI https://cache.nixos.org/ 2>/dev/null | head -1 | grep -q "200"; then
   NET_OK="yes"
   # 3 latency samples in PARALLEL (was sequential: wall time was the SUM
@@ -429,27 +456,16 @@ if [ -x "$QR_DIR/install.sh" ]; then
 fi
 
 if [ "$FAILURES" -eq 0 ]; then RESULT="SUCCESS"; else RESULT="FAILURES=$FAILURES"; fi
-{
-  echo "boot_datetime=$BOOT_TIME"
-  echo "boot_id=$BOOT_ID"
-  echo "start_datetime=$START_DT"
-  echo "end_datetime=$END_DT"
-  echo "init_seconds=$INIT_SECS"
-  echo "result=$RESULT"
-  echo "kernel=$KERNEL"
-  echo "os=$OS_VER"
-  echo "disk_home=$DISK_HOME"
-  echo "nix_persist_size=$NIX_SIZE"
-  echo "nix_version=$NIX_VERSION"
-  echo "store_paths=$STORE_PATHS"
-  echo "profile_bins=$PROFILE_PKGS"
-  echo "net_cache=$NET_OK"
-  echo "quota=$QUOTA"
-} > "$STATUS"
 echo "[$END_DT] init: END result=$RESULT init_secs=$INIT_SECS nix=$NIX_VERSION store_paths=$STORE_PATHS profile_bins=$PROFILE_PKGS nix_persist=$NIX_SIZE net_cache=$NET_OK net_lat_s=$NET_LAT quota=[$QUOTA]" >> "$LOG"
 
-# --- Compact JSON telemetry (one line per boot, machine-parseable) ---
-JSONL=$LOG_DIR/init.jsonl
+# --- Canonical boot record (one JSON line per boot, machine-parseable) ---
+# init.jsonl is the single canonical boot/stats series (code#6759
+# boot-record fold): every field the retired key=value init-status
+# carried is folded in here, including start_datetime and quota.
+# (This seat's init.sh predates the canonical quota-spool check, so
+# it has no quota_spool to fold.) init-status is no longer written
+# (the historical file is left in place); readers take the last
+# line of this file.
 # Escape quotes for JSON
 json_esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 {
@@ -457,8 +473,10 @@ json_esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
     "$(json_esc "$END_DT")" "$(json_esc "$BOOT_ID")" "$(json_esc "$BOOT_TIME")" "$(json_esc "$PREV_BOOT_ID")" "$(json_esc "$RESULT")" "$INIT_SECS"
   printf '"kernel":"%s","os":"%s","cpus":"%s","mem":"%s","disk_home":"%s","nix_persist":"%s",' \
     "$(json_esc "$KERNEL")" "$(json_esc "$OS_VER")" "$(json_esc "$CPU_COUNT")" "$(json_esc "$MEM_TOTAL")" "$(json_esc "$DISK_HOME")" "$(json_esc "$NIX_SIZE")"
-  printf '"net_ok":"%s","net_lat_s":%s,"nix_version":"%s","store_paths":%s,"profile_bins":%s}\n' \
+  printf '"net_ok":"%s","net_lat_s":%s,"nix_version":"%s","store_paths":%s,"profile_bins":%s,' \
     "$(json_esc "$NET_OK")" "$NET_LAT" "$(json_esc "$NIX_VERSION")" "$STORE_PATHS" "$PROFILE_PKGS"
+  printf '"start_datetime":"%s","quota":"%s"}\n' \
+    "$(json_esc "$START_DT")" "$(json_esc "$QUOTA")"
 } >> "$JSONL"
 
 # --- Platform-shipped backup sync: detached launch, once per boot ---
