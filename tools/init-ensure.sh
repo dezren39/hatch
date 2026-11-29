@@ -70,8 +70,8 @@ fi
 LAST_REPORTED=""
 [ -f "$REPORTED" ] && LAST_REPORTED=$(cat "$REPORTED" 2>/dev/null || echo "")
 if [ -n "$RESULT" ] && [ "$RESULT" != "SUCCESS" ] && [ -n "$END_DT" ] \
-   && [ "$END_DT" != "$LAST_REPORTED" ]; then
-  printf '%s\n' "$END_DT" > "$REPORTED"
+  && [ "$END_DT" != "$LAST_REPORTED" ]; then
+  printf '%s\n' "$END_DT" >"$REPORTED"
   echo "init: previous init run FAILED ($END_DT): result=$RESULT (see $LOG)"
   exit 2
 fi
@@ -185,18 +185,21 @@ fi
         SB_PREV=$(cat "$SB_WATCH" 2>/dev/null)
         SB_PREV_FETCHED=${SB_PREV%%:*}
         SB_PREV_TS=${SB_PREV##*:}
-        case "$SB_PREV_TS" in ''|*[!0-9]*) SB_PREV_TS=0 ;; esac
+        case "$SB_PREV_TS" in '' | *[!0-9]*) SB_PREV_TS=0 ;; esac
         if [ "$SB_FETCHED" = "$SB_PREV_FETCHED" ] && [ "$SB_PREV_TS" -gt 0 ] \
           && [ $((SB_NOW - SB_PREV_TS)) -ge 300 ]; then
           SB_CAP=0
         elif [ "$SB_FETCHED" != "$SB_PREV_FETCHED" ]; then
-          printf '%s:%s' "$SB_FETCHED" "$SB_NOW" > "$SB_WATCH" 2>/dev/null
+          printf '%s:%s' "$SB_FETCHED" "$SB_NOW" >"$SB_WATCH" 2>/dev/null
         fi
       fi
     fi
     if [ "${SB_AGE:-0}" -ge "$SB_CAP" ]; then
       kill "$SB_PID" 2>/dev/null
-      for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$SB_PID" 2>/dev/null || break; sleep 0.5; done
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        kill -0 "$SB_PID" 2>/dev/null || break
+        sleep 0.5
+      done
       rm -f "$SB_SOCK" "$SB_WATCH"
     fi
   else
