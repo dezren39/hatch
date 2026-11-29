@@ -15,6 +15,35 @@ TIMER_UNIT=/etc/systemd/system/init-ensure.timer
 INIT=/home/hatch/tools/init.sh
 mkdir -p "$LOG_DIR"
 
+# --- Fleet binary test-exec resolution (code#12498) ---
+# ~/tools/fleet counts as usable only if it actually runs: a Nix
+# binary whose ELF interpreter is absent passes -x but fails every
+# exec with ENOENT, which once pinned every block below to a dead
+# binary while the fallbacks never triggered. Resolve once per run
+# via the shared helper (tools/resolve-bin.sh, with an inline copy
+# if the helper file itself is missing); FLEET_OK gates the fleet
+# call sites below, and the session-broker block falls back to the
+# Python broker when it is 0.
+if [ -f /home/hatch/tools/resolve-bin.sh ]; then
+  . /home/hatch/tools/resolve-bin.sh
+fi
+if ! command -v resolve_test_exec >/dev/null 2>&1; then
+  resolve_test_exec() {
+    local cand
+    for cand in "$@"; do
+      if [ -x "$cand" ] && timeout 10 "$cand" --version >/dev/null 2>&1; then
+        printf '%s\n' "$cand"
+        return 0
+      fi
+    done
+    return 1
+  }
+fi
+FLEET_OK=0
+if resolve_test_exec /home/hatch/tools/fleet >/dev/null 2>&1; then
+  FLEET_OK=1
+fi
+
 # --- Previous-failure surfacing: report a failed init exactly once ---
 if [ -f "$STATUS" ]; then
   END_DT=$(grep '^end_datetime=' "$STATUS" 2>/dev/null | cut -d= -f2- || echo "")
@@ -45,7 +74,7 @@ fi
     mkdir -p /home/hatch/.cache/laptop-agent
     exec 9>"/home/hatch/.cache/laptop-agent/.broker-ensure.lock"
     if flock -n 9; then
-      if [ -x /home/hatch/tools/fleet ]; then
+      if [ "$FLEET_OK" = 1 ]; then
         # LAPTOP_AGENT_POOL=50: the proxy pool sized for the fleet's
         # work (code#5412 concurrency benchmark — the default of 12
         # cliffs at ~12 concurrent consumers). The compiled default
@@ -77,7 +106,7 @@ fi
 # when it is not. Best-effort: output silenced, never changes the
 # exit contract.
 {
-  if [ -x /home/hatch/tools/fleet ]; then
+  if [ "$FLEET_OK" = 1 ]; then
     FLEET_LOCATION=sandbox /home/hatch/tools/fleet init >/dev/null 2>&1 || true
   fi
 } 2>/dev/null || true
@@ -114,7 +143,7 @@ fi
     mkdir -p /home/hatch/.cache/secrets-broker /home/hatch/.config/secrets-broker
     exec 9>"/home/hatch/.cache/secrets-broker/.broker-ensure.lock"
     if flock -n 9; then
-      if [ -x /home/hatch/tools/fleet ] && [ -s /home/hatch/.config/secrets-broker/token ]; then
+      if [ "$FLEET_OK" = 1 ] && [ -s /home/hatch/.config/secrets-broker/token ]; then
         # FLEET_OP_VAULT (2026-11-24, Requirement 5): names the
         # 1Password vault for fleet-secrets' OpSource; kept in sync
         # with ~/.config/fleet/op-backend.env. The current broker
@@ -198,7 +227,7 @@ fi
 # untouched. Best-effort: never prints, never changes the exit contract.
 {
   for link in fleet repo-queue; do
-    if [ ! -e "/home/hatch/tools/bin/$link" ] && [ -x /home/hatch/tools/fleet ]; then
+    if [ ! -e "/home/hatch/tools/bin/$link" ] && [ "$FLEET_OK" = 1 ]; then
       ln -sfn /home/hatch/tools/fleet "/home/hatch/tools/bin/$link"
     fi
   done
