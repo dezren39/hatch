@@ -292,7 +292,7 @@ fi
           sleep 0.5
         done
       fi
-      if [ -x /home/hatch/tools/fleet ]; then
+      if [ "$FLEET_OK" = 1 ]; then
         setsid nohup env PATH="/home/hatch/tools/bin:/home/hatch/tools:$PATH" \
           /home/hatch/tools/fleet gh cache-serve \
           >>"$GC_LOG" 2>&1 </dev/null &
