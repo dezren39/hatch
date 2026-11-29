@@ -20,17 +20,48 @@
 #     through fleet itself.
 #   * If the fleet binary is missing or broken, the shim says so on
 #     stderr and execs the real gh (fail visible, never silent).
+#   * While the routes-ensure marker (~/.local/state/fleet/gh-route,
+#     maintained by ~/tools/fleet-routes-ensure.sh) says the fleet
+#     gh route is down, calls go straight to the real gh the same
+#     way; the marker flips back when the route recovers.
 set -u
 
+# Binary resolution by test execution (code#12498): a candidate
+# counts only if `<candidate> --version` exits 0 — a Nix binary with
+# an absent ELF interpreter passes -x but fails every exec, which
+# once pinned this shim to a dead binary. The shared helper lives
+# in resolve-bin.sh; the inline copy below is the fallback for when
+# the helper file itself is missing, because this shim must never
+# break every gh call.
+if [ -f /home/hatch/tools/resolve-bin.sh ]; then
+  . /home/hatch/tools/resolve-bin.sh
+fi
+if ! command -v resolve_test_exec >/dev/null 2>&1; then
+  resolve_test_exec() {
+    local cand
+    for cand in "$@"; do
+      if [ -x "$cand" ] && timeout 10 "$cand" --version >/dev/null 2>&1; then
+        printf '%s\n' "$cand"
+        return 0
+      fi
+    done
+    return 1
+  }
+fi
+
 REAL_GH=""
-for cand in /home/hatch/.nix-profile/bin/gh /home/hatch/tools/bin/gh-orig; do
-  if [ -x "$cand" ]; then
+# /usr/bin/gh joined the candidates 2026-11-22: while nix is out the
+# nix-profile path dangles, which left this shim with no real gh at
+# all (every call exited 127); the packaged /usr/bin/gh is the
+# in-process signed-in gh and is also the routes-ensure fallback.
+for cand in /home/hatch/.nix-profile/bin/gh /usr/bin/gh /home/hatch/tools/bin/gh-orig; do
+  if resolve_test_exec "$cand" >/dev/null 2>&1; then
     REAL_GH=$(readlink -f "$cand" 2>/dev/null || echo "$cand")
     break
   fi
 done
-if [ -z "$REAL_GH" ] || [ ! -x "$REAL_GH" ]; then
-  echo "gh-shim: cannot locate the real gh binary; giving up" >&2
+if [ -z "$REAL_GH" ]; then
+  echo "gh-shim: cannot locate a runnable real gh binary; giving up" >&2
   exit 127
 fi
 
@@ -42,14 +73,39 @@ fi
 
 # Local-only informational verbs: no token, no rotation.
 case "${1:-}" in
-  --version|--help|-h|help|"")
+  --version | --help | -h | help | "")
     exec "$REAL_GH" "$@"
     ;;
 esac
 
+# Shim-level raw passthrough (Drewry, 2026-11-24): `gh --raw ...`
+# strips --raw and execs the real gh directly — the shim-side twin of
+# `fleet gh --raw ...`, for callers that only have `gh` in hand.
+if [ "${1:-}" = "--raw" ]; then
+  shift
+  exec "$REAL_GH" "$@"
+fi
+
+# Route marker: ~/tools/fleet-routes-ensure.sh health-probes the
+# fleet gh route (init prelude + 15-min keeper) and records the
+# verdict here. While it says "direct", the fleet route is down, so
+# go straight to the in-process signed-in gh; the ensure flips it
+# back when the route recovers. A missing marker is the primary
+# route. One builtin read per call — the decision itself is made
+# at ensure time, never per call.
+GH_ROUTE_FILE=/home/hatch/.local/state/fleet/gh-route
+if [ -f "$GH_ROUTE_FILE" ]; then
+  GH_ROUTE=""
+  IFS= read -r GH_ROUTE <"$GH_ROUTE_FILE" || true
+  if [ "$GH_ROUTE" = "direct" ]; then
+    echo "gh-shim: fleet gh route is down (routes-ensure marker); using the in-process gh" >&2
+    exec "$REAL_GH" "$@"
+  fi
+fi
+
 FLEET_BIN=/home/hatch/tools/fleet
-if [ ! -x "$FLEET_BIN" ]; then
-  echo "gh-shim: fleet binary missing ($FLEET_BIN); falling back to real gh" >&2
+if ! resolve_test_exec "$FLEET_BIN" >/dev/null 2>&1; then
+  echo "gh-shim: fleet binary missing or not runnable ($FLEET_BIN); falling back to real gh" >&2
   exec "$REAL_GH" "$@"
 fi
 

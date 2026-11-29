@@ -50,8 +50,8 @@ command_not_found_handle() {
 # re-trigger. Failures are non-fatal to the shell.
 if [ -z "${NIX_REPAIR_GUARD:-}" ]; then
   if [ ! -L /nix ] \
-     || [ ! -x /nix/var/nix/profiles/per-user/root/profile/bin/nix ] \
-     || [ ! -x /usr/local/bin/nix ]; then
+    || [ ! -x /nix/var/nix/profiles/per-user/root/profile/bin/nix ] \
+    || [ ! -x /usr/local/bin/nix ]; then
     NIX_REPAIR_GUARD=1 /bin/bash.real /home/hatch/tools/nix-repair.sh || true
   fi
 fi
@@ -72,6 +72,19 @@ export OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER=1
 export OPENCODE_EXPERIMENTAL=1
 export OPENCODE_EXPERIMENTAL_ICON_DISCOVERY=1
 export OPENCODE_EXPERIMENTAL_DISABLE_COPY_ON_SELECT=1
+
+# 1Password backend for fleet-secrets (Requirement 5, 2026-11-24):
+# name the op vault in every shell so fleet-secrets' OpSource joins
+# the resolver chain (broker -> bws -> op). Config only, no network
+# I/O and no token here (startup-clean rule above): the token is
+# loaded at use time by ~/tools/op-env.sh, invoked from the
+# ~/tools/bin/fleet wrapper for `fleet secrets ...` calls.
+if [ -f "$HOME/.config/fleet/op-backend.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$HOME/.config/fleet/op-backend.env" 2>/dev/null
+  set +a
+fi
 
 # muse-op-token: load the service account for headless Fleet secrets resolution.
 [ -r "$HOME/tools/op-env.sh" ] && . "$HOME/tools/op-env.sh"

@@ -11,8 +11,19 @@ conductor's capacity line, replacing per-cycle model arithmetic:
   counted here — never modified, archived, or deleted.
 
 Data sources (laptop OpenChamber, read from the laptop over the agent):
-  GET /api/session?limit=1000   -> {"data": [session records]}
-  GET /api/session-activity     -> {"sessions": {id: {...}}}  (cross-check)
+  GET /api/session?limit=200[&cursor=...]  -> {"data": [...], "cursor": {"next": ...}}
+  GET /api/session-activity                -> {"sessions": {id: {...}}}  (cross-check)
+
+The list endpoint is paginated and the server validates limit <= 200:
+the pre-2026-11-29 version of this script asked for limit=1000, the
+server answered an InvalidRequestError payload (no 'data' key), the
+script exited 3, and every conductor cycle global-stopped at the
+enumeration step — the conductor silence filed as code#16546 (last
+completed cycle 2026-11-28T08:40Z). The fetch now pages at the server's
+maximum, chains the opaque `cursor.next` token, and stops early once
+every session-activity id is covered (the list is newest-first and
+only supplies classification fields for activity ids, so older pages
+past full coverage add nothing).
 
 Usage:
   session-count.py                     fetch live via the laptop agent
@@ -35,21 +46,31 @@ import argparse
 import json
 import subprocess
 import sys
+import urllib.parse
 
 CAP = 30
 AGENT = "/home/hatch/tools/laptop-agent.py"
 BASE = "http://localhost:3000"
 
+# The server rejects limit > 200 with an InvalidRequestError payload
+# (verified live 2026-11-29); 200 is its maximum page size.
+PAGE_LIMIT = 200
+# Hard bound on pagination so a misbehaving cursor can never loop the
+# enumeration forever: 50 pages x 200 = 10,000 list records, well past
+# the depth at which the live activity window was fully covered when
+# this bound was set (~6,000 records, 2026-11-29).
+MAX_PAGES = 50
 
-def fetch_live():
-    remote = (
-        f"curl -s {BASE}/api/session?limit=1000; echo; "
-        f"curl -s {BASE}/api/session-activity"
-    )
+
+def _agent_json(remote, timeout=120):
+    """Run one curl on the laptop via the agent and parse its JSON body.
+
+    Any transport or parse failure is an enumeration failure: exit 3.
+    """
     try:
         out = subprocess.run(
-            [AGENT, "exec", "--shell", "--timeout", "300", "--", remote],
-            capture_output=True, text=True, timeout=330
+            [AGENT, "exec", "--shell", "--timeout", str(timeout), "--", remote],
+            capture_output=True, text=True, timeout=timeout + 30
         )
     except Exception as e:  # agent client itself failed to run
         print(f"session-count: fetch failed: {e}", file=sys.stderr)
@@ -62,14 +83,85 @@ def fetch_live():
         )
         sys.exit(3)
     lines = [ln for ln in out.stdout.splitlines() if ln.strip()]
-    if len(lines) < 2:
-        print("session-count: fetch returned incomplete payloads", file=sys.stderr)
+    if not lines:
+        print("session-count: fetch returned an empty payload", file=sys.stderr)
         sys.exit(3)
     try:
-        return json.loads(lines[0]), json.loads(lines[1])
+        return json.loads(lines[0])
     except json.JSONDecodeError as e:
         print(f"session-count: unparseable payload: {e}", file=sys.stderr)
         sys.exit(3)
+
+
+def _server_error(payload):
+    """The server's error shape: {"_tag": ..., "message": ...}."""
+    if isinstance(payload, dict) and "_tag" in payload:
+        return f"{payload.get('_tag')}: {payload.get('message')}"
+    return None
+
+
+def _fetch_activity_payload():
+    payload = _agent_json(f"curl -s {BASE}/api/session-activity")
+    err = _server_error(payload)
+    if err:
+        print(f"session-count: session-activity request failed: {err}", file=sys.stderr)
+        sys.exit(3)
+    return payload
+
+
+def _fetch_list_page(cursor):
+    """One page of the session list: (items, next_cursor_or_None).
+
+    A server error payload is an enumeration failure (exit 3) with the
+    server's own message, so the next limit/shape change is diagnosable
+    from the conductor's report instead of reading as a bare stop.
+    """
+    url = f"{BASE}/api/session?limit={PAGE_LIMIT}"
+    if cursor:
+        url += "&cursor=" + urllib.parse.quote(cursor, safe="")
+    payload = _agent_json(f"curl -s '{url}'")
+    err = _server_error(payload)
+    if err:
+        print(f"session-count: session list request failed: {err}", file=sys.stderr)
+        sys.exit(3)
+    if isinstance(payload, list):
+        return payload, None
+    if isinstance(payload, dict) and isinstance(payload.get("data"), list):
+        nxt = None
+        cur = payload.get("cursor")
+        if isinstance(cur, dict):
+            cand = cur.get("next")
+            if isinstance(cand, str) and cand:
+                nxt = cand
+        return payload["data"], nxt
+    print("session-count: session list payload has no 'data' array", file=sys.stderr)
+    sys.exit(3)
+
+
+def fetch_live():
+    activity_payload = _fetch_activity_payload()
+    activity_ids = set(((activity_payload or {}).get("sessions") or {}).keys())
+
+    items = []
+    seen_ids = set()
+    cursor = None
+    for _ in range(MAX_PAGES):
+        page_items, cursor = _fetch_list_page(cursor)
+        for s in page_items:
+            sid = s.get("id") if isinstance(s, dict) else None
+            if sid is not None:
+                if sid in seen_ids:
+                    continue
+                seen_ids.add(sid)
+            items.append(s)
+        if cursor is None or not page_items:
+            break
+        # The list is newest-first and only classifies activity ids;
+        # once every activity id has a list record, older pages add
+        # nothing to the tally.
+        if activity_ids and activity_ids <= seen_ids:
+            break
+    return {"data": items}, activity_payload
 
 
 def load_file(path):
@@ -78,13 +170,27 @@ def load_file(path):
 
 
 def tally(list_payload, activity_payload):
-    items = list_payload.get("data")
-    if items is None and isinstance(list_payload, list):
+    if isinstance(list_payload, list):
         items = list_payload
+    elif isinstance(list_payload, dict):
+        err = _server_error(list_payload)
+        if err:
+            print(
+                f"session-count: session list request failed: {err}",
+                file=sys.stderr,
+            )
+            sys.exit(3)
+        items = list_payload.get("data")
+        if not isinstance(items, list):
+            items = None
+    else:
+        items = None
     if items is None:
         print("session-count: session list payload has no 'data' array", file=sys.stderr)
         sys.exit(3)
-    activity_sessions = (activity_payload or {}).get("sessions")
+    if not isinstance(activity_payload, dict):
+        activity_payload = {}
+    activity_sessions = activity_payload.get("sessions")
     if not isinstance(activity_sessions, dict) or not activity_sessions:
         print(
             "session-count: session-activity payload has no sessions map "
@@ -97,7 +203,7 @@ def tally(list_payload, activity_payload):
     # long-dead sessions with no outcome field) — classifying it raw
     # was the 2026-10-30 failure in a new costume. List records only
     # supply parentID / time.archived / outcome for activity ids.
-    by_id = {s.get("id"): s for s in items}
+    by_id = {s.get("id"): s for s in items if isinstance(s, dict)}
     archived = finished = subs = unrecorded = 0
     unfinished = []
     for sid in activity_sessions:

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Canonical: developing-today/code pkgs/fleet/fleet-build-lock — edit the canonical source there; this hatch copy is a deployed seat copy.
 # fleet-build-lock — serialize heavy builds fleet-wide (Drew's build
 # policy, 2026-11-02; replaces the abolished laptop load gate).
 #
@@ -28,7 +29,7 @@ fi
 # Default cargo parallelism to half the cores (min 1) unless preset.
 if [ -z "${CARGO_BUILD_JOBS:-}" ]; then
   cores=$(nproc 2>/dev/null || echo 2)
-  jobs=$(( cores / 2 ))
+  jobs=$((cores / 2))
   [ "$jobs" -lt 1 ] && jobs=1
   export CARGO_BUILD_JOBS="$jobs"
 fi
@@ -38,14 +39,14 @@ acquired=""
 while [ -z "$acquired" ]; do
   i=1
   while [ "$i" -le "$slots" ]; do
-    fd=$(( 200 + i ))
+    fd=$((200 + i))
     eval "exec $fd>\"$lockdir/slot-$i.lock\""
     if flock -n "$fd"; then
       acquired=$i
       break
     fi
     eval "exec $fd>&-"
-    i=$(( i + 1 ))
+    i=$((i + 1))
   done
   [ -z "$acquired" ] && sleep 5
 done
