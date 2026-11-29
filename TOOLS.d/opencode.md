@@ -115,6 +115,27 @@
   note 18746 is claimed by design-code-proxy in devtoday-code's
   home-manager config — reconcile before wiring both up).
 
+## Current version and parity probe (2026-11-29; supersedes the initial version claim below)
+- On `amd`, the active laptop `opencode.service` and laptop CLI both report
+  `v2.3.2+8fdafd6`. The running executable is
+  `/nix/store/0csd2l53lp94r2jjsmsvrc0sx2s12fy8-opencode-2.3.2+8fdafd6/bin/.opencode-wrapped`.
+- `developing-today/code` `origin/main` `flake.lock` pins
+  `developing-today-forks/opencode` at
+  `dacb2178422d5419bc59d9cd61341ade063274b6`; this differs from the running
+  revision. Laptop service/CLI parity is verified; the separate sandbox CLI
+  was not reachable in this probe and is **not** verified.
+- The deployed host-health snapshot and `/api/health` currently report no
+  OpenCode state (`null`), although the timer ran at 04:20 CST. The current
+  collector parser misses Nix store paths; PR #16714 fixes that. Do not claim
+  the live health surface exposes parity until the fix is deployed and the
+  API reports a revision state.
+- Update procedure: choose and record the canonical full fork commit; update
+  the code and owning laptop configuration locks to that exact SHA; build and
+  verify the owning host before switching; align the sandbox profile; then
+  probe each CLI and the running service executable and verify the host-health
+  API. A lock is not evidence of a deployed runtime. Do not restart the active
+  service while sessions are using it.
+
 ## OpenCode 2 migration (2026-10-24, supersedes v1 facts above)
 - The sandbox now runs the **fleet fork's OpenCode v2.0.30+e7baa0d**
   (developing-today/opencode @ e7baa0d1, the rev devtoday-code's flake.lock
