@@ -408,6 +408,22 @@ if [ -x "$AC_DIR/install-autocommit-units.sh" ]; then
   fi
 fi
 
+# --- Hatch-personal git-pull: reinstall systemd units if missing ---
+# Same pattern as above; the units + installer live in hatch-personal
+# (scripts/git-pull). Pulls both hatch primaries every 10 minutes
+# (default install profile entry 2). The units live in
+# /etc/systemd/system, which does not survive a sandbox recycle, and
+# this template carried no restore block for them — the timer was
+# found entirely missing on the archer seat on 2026-11-29
+# (hatch-personal#216).
+GP_DIR=/home/hatch/hatch-personal/scripts/git-pull
+if [ -x "$GP_DIR/install-git-pull-units.sh" ]; then
+  if ! systemctl is-active --quiet git-pull.timer 2>/dev/null; then
+    echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] init: restoring git-pull timer" >>"$LOG"
+    timeout 120 "$GP_DIR/install-git-pull-units.sh" >>"$LOG" 2>&1 || FAILURES=$((FAILURES + 1))
+  fi
+fi
+
 # --- Sandbox state backup: reinstall systemd units if missing ---
 # Same pattern as above; the units + installer live in hatch-personal
 # (scripts/sandbox-state-backup). Daily restic backup of ~/.config to
