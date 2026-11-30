@@ -409,6 +409,30 @@ fi
   fi
 } 2>/dev/null || true
 
+# --- Nix boot-state assertion + repair (2026-11-30, xaltha, code#12752) ---
+# init.sh restores /nix, the wrapper, and the nixbld users at boot, but
+# nothing asserted that state afterwards: on this seat's 2026-11-30
+# 13:14Z boot /nix and /usr/local/bin/nix were still missing ~2h later,
+# and the nixbld traverse ACLs were missing on /home/hatch,
+# ~/nix-persist, and taint_shim.so (the 2026-11-22 finding: restarts
+# strip overlay/xattr state while persistent home stays current, and
+# without the ACLs every local build fails Permission denied).
+# nix-keeper-check.py asserts all of it on every ensure run — /nix
+# symlink, wrapper, the five nixbld ACLs (additive repair via ctypes
+# setxattr, existing entries preserved), and a store-currency tripwire
+# (ValidPaths vs its high-watermark; detection only). It is fast
+# (~0.5s when healthy; the heavy nix-ensure repair runs only when the
+# symlink/wrapper leg is actually missing), fail-soft per leg, and
+# prints FAILED tokens that land in the log below. Best-effort like
+# every section here: never prints on success, never changes the
+# exit contract.
+{
+  NIX_TOKENS=$(python3 /home/hatch/tools/nix-keeper-check.py 2>/dev/null || echo "")
+  if [ -n "$NIX_TOKENS" ]; then
+    echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] init-ensure: nix-keeper FAILED: $NIX_TOKENS" >> "$LOG"
+  fi
+} 2>/dev/null || true
+
 # --- Warm check: marker matches this boot AND backstop timer installed ---
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown)
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER" 2>/dev/null || echo none)" = "$BOOT_ID" ] \
