@@ -389,6 +389,26 @@ fi
   fi
 } 2>/dev/null || true
 
+# --- git-pull.timer restore (2026-11-30, xaltha, hatch-personal#216) ---
+# The git-pull units live in /etc/systemd/system, which does not
+# survive a sandbox recycle; on the archer seat the timer was found
+# entirely missing because no restore block covered it (#216). This
+# seat had the same gap: timer active only because the units happen
+# to be installed this boot, with no block to bring them back. If
+# either unit is missing, run the hatch-personal clone's installer
+# (idempotent: refreshes units in place, daemon-reload, enable --now).
+# The clone path is this seat's canonical hatch-personal checkout.
+# Best-effort: silent, never changes the exit contract.
+{
+  GP_DIR=/home/hatch/workspace/github-work/hatch-personal/scripts/git-pull
+  if [ ! -f /etc/systemd/system/git-pull.timer ] \
+    || [ ! -f /etc/systemd/system/git-pull.service ]; then
+    if [ -x "$GP_DIR/install-git-pull-units.sh" ]; then
+      bash "$GP_DIR/install-git-pull-units.sh" >/dev/null 2>&1 || true
+    fi
+  fi
+} 2>/dev/null || true
+
 # --- Warm check: marker matches this boot AND backstop timer installed ---
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown)
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER" 2>/dev/null || echo none)" = "$BOOT_ID" ] \
