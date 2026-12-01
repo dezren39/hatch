@@ -41,8 +41,8 @@ fi
 LAST_REPORTED=""
 [ -f "$REPORTED" ] && LAST_REPORTED=$(cat "$REPORTED" 2>/dev/null || echo "")
 if [ -n "$RESULT" ] && [ "$RESULT" != "SUCCESS" ] && [ -n "$END_DT" ] \
-   && [ "$END_DT" != "$LAST_REPORTED" ]; then
-  printf '%s\n' "$END_DT" > "$REPORTED"
+  && [ "$END_DT" != "$LAST_REPORTED" ]; then
+  printf '%s\n' "$END_DT" >"$REPORTED"
   echo "init: previous init run FAILED ($END_DT): result=$RESULT (see $LOG)"
   exit 2
 fi
@@ -151,18 +151,21 @@ fi
         SB_PREV=$(cat "$SB_WATCH" 2>/dev/null)
         SB_PREV_FETCHED=${SB_PREV%%:*}
         SB_PREV_TS=${SB_PREV##*:}
-        case "$SB_PREV_TS" in ''|*[!0-9]*) SB_PREV_TS=0 ;; esac
+        case "$SB_PREV_TS" in '' | *[!0-9]*) SB_PREV_TS=0 ;; esac
         if [ "$SB_FETCHED" = "$SB_PREV_FETCHED" ] && [ "$SB_PREV_TS" -gt 0 ] \
           && [ $((SB_NOW - SB_PREV_TS)) -ge 300 ]; then
           SB_CAP=0
         elif [ "$SB_FETCHED" != "$SB_PREV_FETCHED" ]; then
-          printf '%s:%s' "$SB_FETCHED" "$SB_NOW" > "$SB_WATCH" 2>/dev/null
+          printf '%s:%s' "$SB_FETCHED" "$SB_NOW" >"$SB_WATCH" 2>/dev/null
         fi
       fi
     fi
     if [ "${SB_AGE:-0}" -ge "$SB_CAP" ]; then
       kill "$SB_PID" 2>/dev/null
-      for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$SB_PID" 2>/dev/null || break; sleep 0.5; done
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        kill -0 "$SB_PID" 2>/dev/null || break
+        sleep 0.5
+      done
       rm -f "$SB_SOCK" "$SB_WATCH"
     fi
   else
@@ -429,14 +432,14 @@ fi
 {
   NIX_TOKENS=$(python3 /home/hatch/tools/nix-keeper-check.py 2>/dev/null || echo "")
   if [ -n "$NIX_TOKENS" ]; then
-    echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] init-ensure: nix-keeper FAILED: $NIX_TOKENS" >> "$LOG"
+    echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] init-ensure: nix-keeper FAILED: $NIX_TOKENS" >>"$LOG"
   fi
 } 2>/dev/null || true
 
 # --- Warm check: marker matches this boot AND backstop timer installed ---
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown)
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER" 2>/dev/null || echo none)" = "$BOOT_ID" ] \
-   && [ -f "$TIMER_UNIT" ]; then
+  && [ -f "$TIMER_UNIT" ]; then
   exit 0
 fi
 
@@ -453,7 +456,7 @@ if ! flock -n 7; then
     INIT_AGE=$(ps -o etimes= -p "$INIT_PID" 2>/dev/null | tr -d ' ')
     if [ -n "${INIT_AGE:-}" ] && [ "$INIT_AGE" -gt "$STALE_INIT_SECS" ] 2>/dev/null; then
       echo "init: WARNING init.sh (pid $INIT_PID) has held the init lock for ${INIT_AGE}s (> ${STALE_INIT_SECS}s) — it appears stuck; see $LOG"
-      echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] init-ensure: stale init detected pid=$INIT_PID age=${INIT_AGE}s" >> "$LOG"
+      echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] init-ensure: stale init detected pid=$INIT_PID age=${INIT_AGE}s" >>"$LOG"
     fi
   fi
 fi
@@ -466,7 +469,7 @@ if [ ! -x "$INIT" ]; then
 fi
 exec 8>"$ENSURE_LOCK"
 if ! flock -n 8; then
-  exit 0   # another ensure already spawned init; nothing more to do
+  exit 0 # another ensure already spawned init; nothing more to do
 fi
-setsid nohup bash "$INIT" >>"$LOG" 2>&1 < /dev/null &
+setsid nohup bash "$INIT" >>"$LOG" 2>&1 </dev/null &
 exit 0
