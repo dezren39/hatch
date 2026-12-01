@@ -436,6 +436,31 @@ fi
   fi
 } 2>/dev/null || true
 
+# --- Quota watch ensure (2026-11-30, xaltha; hatch-personal install entry 8) ---
+# The quota-watch hook (~/hooks/scripts/quota-watch.sh, registered with
+# the Muse hooks runtime) polls the Muse subscription quota every
+# 5 min, samples it to JSONL, reports milestones, and at the config
+# threshold wakes a worker that disables scheduled tasks until the
+# weekly reset. The Muse-side registrations (the hook itself and the
+# quota-weekly-reset cron) are agent work — canonical text lives in
+# hatch-personal docs/install/prompts/quota-watch.md. This prelude only
+# guarantees the on-disk pieces: state dir present, script executable,
+# and a NEEDS-REGISTRATION marker when the hook definition is absent
+# (the weekly reset run checks for it and repairs registration).
+# Best-effort: silent, never changes the exit contract.
+{
+  QW_DIR="$HOME/hooks/state/quota-watch"
+  mkdir -p "$QW_DIR" 2>/dev/null || true
+  if [ -f "$HOME/hooks/scripts/quota-watch.sh" ]; then
+    chmod +x "$HOME/hooks/scripts/quota-watch.sh" 2>/dev/null || true
+  fi
+  if ls "$HOME/hooks/definitions/" 2>/dev/null | grep -qi quota; then
+    rm -f "$QW_DIR/NEEDS-REGISTRATION" 2>/dev/null || true
+  elif [ ! -f "$QW_DIR/NEEDS-REGISTRATION" ]; then
+    date -u +%FT%TZ > "$QW_DIR/NEEDS-REGISTRATION" 2>/dev/null || true
+  fi
+} 2>/dev/null || true
+
 # --- Warm check: marker matches this boot AND backstop timer installed ---
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown)
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER" 2>/dev/null || echo none)" = "$BOOT_ID" ] \
