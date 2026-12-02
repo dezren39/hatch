@@ -457,7 +457,7 @@ fi
   if ls "$HOME/hooks/definitions/" 2>/dev/null | grep -qi quota; then
     rm -f "$QW_DIR/NEEDS-REGISTRATION" 2>/dev/null || true
   elif [ ! -f "$QW_DIR/NEEDS-REGISTRATION" ]; then
-    date -u +%FT%TZ > "$QW_DIR/NEEDS-REGISTRATION" 2>/dev/null || true
+    date -u +%FT%TZ >"$QW_DIR/NEEDS-REGISTRATION" 2>/dev/null || true
   fi
 } 2>/dev/null || true
 
