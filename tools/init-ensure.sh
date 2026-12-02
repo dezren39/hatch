@@ -412,6 +412,34 @@ fi
   fi
 } 2>/dev/null || true
 
+# --- Sync timers ensure: autocommit restore + active-state (2026-12-02, xaltha, hatch-personal#313) ---
+# #313: hatch-autocommit.timer and git-pull.timer were BOTH lost twice
+# on this seat on 2026-12-02 (units absent at the 11:41 CST pass,
+# reinstalled, absent again by 13:41 CST). The git-pull block above
+# covers only git-pull's missing-file case; nothing covered
+# hatch-autocommit at all, and nothing revived a timer whose unit
+# files exist but which is stopped/inactive — so a loss between
+# clone-cleaning passes went unwatched. This block runs on every
+# init-ensure pass (muse-boot cadence): reinstall hatch-autocommit
+# via the clone's installer when either unit file is missing, and
+# enable --now either sync timer when it is not active.
+# Best-effort: silent, never changes the exit contract.
+{
+  HA_DIR=/home/hatch/workspace/github-work/hatch-personal/scripts/hatch-autocommit
+  if [ ! -f /etc/systemd/system/hatch-autocommit.timer ] \
+    || [ ! -f /etc/systemd/system/hatch-autocommit.service ]; then
+    if [ -x "$HA_DIR/install-autocommit-units.sh" ]; then
+      bash "$HA_DIR/install-autocommit-units.sh" >/dev/null 2>&1 || true
+    fi
+  fi
+  for T in hatch-autocommit.timer git-pull.timer; do
+    if [ -f "/etc/systemd/system/$T" ] \
+      && ! systemctl is-active --quiet "$T" 2>/dev/null; then
+      systemctl enable --now "$T" >/dev/null 2>&1 || true
+    fi
+  done
+} 2>/dev/null || true
+
 # --- Nix boot-state assertion + repair (2026-11-30, xaltha, code#12752) ---
 # init.sh restores /nix, the wrapper, and the nixbld users at boot, but
 # nothing asserted that state afterwards: on this seat's 2026-11-30
