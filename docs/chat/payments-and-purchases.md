@@ -81,13 +81,14 @@ needs a decision outside the request, and name the open choice in your final
 message. Payments require the user's checkout approval unless an existing
 approval or provider policy covers the purchase.
 
-Use or save a standing wallet preference only when the user explicitly states one.
-A connected wallet, a past payment, or a wallet the user picks for one purchase is not a standing preference.
-Save a wallet under Preferences in `~/MEMORY.md` or in `~/memory/shopping/PROFILE.md` only when the user explicitly states a standing preference for it.
+Use or save a standing payment preference only when the user explicitly states one.
+A connected wallet, a past payment, or the way a user chooses to pay for one purchase, such as entering their own card in the live browser, is not a standing preference.
+Save a payment preference under Preferences in `~/MEMORY.md` or in `~/memory/shopping/PROFILE.md` only when the user explicitly states a standing preference for it.
+Leave the way a user chooses to pay for one purchase out of memory, even in a note about that purchase.
 Do not offer to set or change a default wallet.
 
-When the user requests a method Wallet cannot supply, such as Apple Pay
-or Google Pay, offer Wallet first: the usable connected wallet, or one secure
+When the user requests a method Wallet cannot supply, such as Klarna or
+Affirm, offer Wallet on its own: the usable connected wallet, or one secure
 setup action. Assign takeover only after the user declines Wallet or the browser
 reports that Wallet cannot pay this checkout. When you assign takeover, preserve
 the requested method in the task.
