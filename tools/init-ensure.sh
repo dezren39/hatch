@@ -489,6 +489,83 @@ fi
   fi
 } 2>/dev/null || true
 
+# --- Muse subscription panel transcription (2026-12-02, xaltha lane 1811-B-V, code#1528) ---
+# Acceptance item 1 of code#1528 names the boot-init verify step as one of
+# the two candidate owners for transcribing the newest boot-capture Muse
+# subscription panel into the stewardship quota records. This section is
+# that owner: on every ensure run it reads the newest init END line's
+# quota=[...] panel from $LOG and, when the panel (plan, % used, reset,
+# additional-tokens) differs from the last muse-subscription record in
+# the stewardship quota-records JSONL, appends a fresh record. A plan
+# NAME change is recorded as a plan-change event (acceptance item 2:
+# a plan change invalidates the pool's prior figures). Best-effort:
+# silent on any error, never changes the exit contract.
+python3 - "$LOG" <<'PYEOF' >/dev/null 2>&1 || true
+import json, re, sys
+from datetime import datetime, timezone
+
+log_path = sys.argv[1]
+try:
+    with open(log_path, errors="replace") as f:
+        lines = f.readlines()
+except Exception:
+    sys.exit(0)
+panel = None
+for ln in reversed(lines):
+    m = re.search(r"quota=\[(.*?)\]", ln)
+    if m:
+        panel = m.group(1)
+        ts_m = re.match(r"\[(.*?)\]", ln)
+        panel_ts = ts_m.group(1) if ts_m else ""
+        break
+if not panel:
+    sys.exit(0)
+plan_m = re.search(r"on the (\w+) subscription", panel)
+pct_m = re.search(r"Usage: ([\d.]+)% of weekly limit", panel)
+reset_m = re.search(r"Weekly limit resets ([^;]+)", panel)
+add_m = re.search(r"Additional tokens: ([\d.]+)% used \(([^)]+)\)", panel)
+if not (plan_m and pct_m and reset_m):
+    sys.exit(0)
+now = datetime.now(timezone.utc)
+rec_dir = "/home/hatch/workspace/goals/stewardship-commission-recurring-review-and-dispatch/hidden_files/visibility"
+rec_path = f"{rec_dir}/quota-records-{now:%Y-%m}.jsonl"
+last = None
+try:
+    with open(rec_path) as f:
+        for ln in f:
+            try:
+                r = json.loads(ln)
+            except Exception:
+                continue
+            if r.get("source") == "muse-subscription":
+                last = r
+except Exception:
+    pass
+new = {
+    "ts": now.strftime("%Y-%m-%dT%H:%M:%S+00:00"),
+    "source": "muse-subscription",
+    "plan": plan_m.group(1),
+    "weekly_percent": float(pct_m.group(1)),
+    "resets": reset_m.group(1).strip(),
+    "additional_percent": float(add_m.group(1)) if add_m else None,
+    "additional_left": add_m.group(2) if add_m else None,
+    "capture": panel_ts,
+    "via": "init-ensure boot-capture transcription (code#1528)",
+}
+if last and all(last.get(k) == new[k] for k in ("plan", "weekly_percent", "resets", "additional_percent")):
+    sys.exit(0)
+try:
+    with open(rec_path, "a") as f:
+        if last and last.get("plan") != new["plan"]:
+            f.write(json.dumps({"kind": "plan-change", "ts": new["ts"],
+                                "source": "muse-subscription",
+                                "from": last.get("plan"), "to": new["plan"],
+                                "note": "plan-name change: prior figures invalidated (code#1528 item 2)"}) + "\n")
+        f.write(json.dumps(new) + "\n")
+except Exception:
+    pass
+PYEOF
+
 # --- Warm check: marker matches this boot AND backstop timer installed ---
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown)
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER" 2>/dev/null || echo none)" = "$BOOT_ID" ] \
