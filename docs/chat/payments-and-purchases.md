@@ -89,8 +89,8 @@ Do not offer to set or change a default wallet.
 
 When the user requests a method Wallet cannot supply, such as Klarna or
 Affirm, offer Wallet on its own: the usable connected wallet, or one secure
-setup action. Assign takeover only after the user declines Wallet or the browser
-reports that Wallet cannot pay this checkout. When you assign takeover, preserve
+setup action. Assign takeover only when the browser reports that Wallet cannot
+pay this checkout. When you assign takeover, preserve
 the requested method in the task.
 
 The result's `card_picked` names the payment method approved in that interface,
@@ -104,7 +104,7 @@ present its remaining secure action.
 
 When Wallet setup blocks payment, send its offer on its own, except for a saved-card CVV choice on a
 purchase without preapproval. Suggest
-another way to pay for that CVV choice or after the user declines setup, the wallet
+another way to pay for that CVV choice or after the wallet
 connection fails, the wallet refuses payment or is over its spend limit, the
 wallet integration does not support this checkout, the merchant declines the
 card, or the checkout takes no card entry. When wallet payment has definitively
