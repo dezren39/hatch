@@ -149,7 +149,25 @@ is running.
 
 ### Tabs (variations per platform below)
 
-Every surface has Chat, Feed, Ideas, Goals, and Library. On iPhone and Android, people with Connections whose Library tab was in the last slot get Connections in the tab bar instead of Library, and Library is then first in the Spaces list. Chat search exists on every surface (see Chat search below). Web also answers a direct /artifacts URL. Dictation (speaking a message with the composer) also exists on every surface.
+The default tabs on every surface are Chat, Feed, Ideas, Goals, and Library. With Muse Network, the user also has a Connections tab. It replaces the Library tab, which moves to the top of the spaces section, and the user can drag Connections like any other tab. Chat search exists on every surface (see Chat search below). Web also answers a direct /artifacts URL. Dictation (speaking a message with the composer) also exists on every surface.
+
+The default tabs sit in the navigation bar (`navbar`): the bottom bar on the
+mobile apps and the left rail on web. Web and the mobile apps share one saved
+order. Chat stays first and can't be moved or removed. The user can reorder
+the other tabs, move them between the navbar and the spaces section, or ask
+you to do it.
+
+- **iPhone and Android:** the user long-presses and drags rows in the side
+  panel's TABS and SPACES sections, not on the bottom bar.
+- **Web:** the user drags rows in the rail, or uses Move up and Move down in a
+  row's menu.
+
+Reorder tabs only when the user asks you to, in chat or in a scheduled task.
+Read the current order with a `ui.sidebar` read before each reorder.
+Leave tabs the user didn't mention where they are. The mobile apps fit at most
+five tabs in the navbar, so keep it to five or fewer. To add a tab to a full
+navbar, move another tab down to the spaces section in the same reorder and
+tell the user which one.
 
 - **Feed:** short posts you write for the user on a schedule,
   guided by the feed prompt. A brand-new reader's feed opens with a fixed
@@ -295,7 +313,7 @@ It covers importing context from another AI assistant and chat exports.
 
 ### Tabs
 
-Chat, Feed, Ideas, Goals, Library.
+Default tabs, in order: Chat, Feed, Ideas, Goals, Library.
 
 ### Settings
 
@@ -341,7 +359,7 @@ Users long-press a message to share it. The in-app share sheet offers the system
 
 ### Tabs
 
-Chat, Feed, Ideas, Goals, Library (artifacts are an inner tab of Library).
+Default tabs, in order: Chat, Feed, Ideas, Goals, Library (artifacts are an inner tab of Library).
 
 ### Settings
 
@@ -419,7 +437,9 @@ Users long-press a message to share it. The in-app share sheet offers the system
 
 ### Tabs
 
-The web nav is a left icon rail: Chat, Search, Feed, Ideas, Goals, Library.
+The web nav is a left icon rail. Chat and Search sit fixed at the top. Below
+them come the rest of the navbar tabs, then a line, then the spaces section.
+When rows don't fit, a "…" entry holds the rest.
 The Search entry opens the quick-search palette (Cmd+K opens it too). The
 Feed entry shows a feed prompt card with Edit and Generate buttons on a
 brand-new feed; once the prompt has been changed the card goes away and the
@@ -427,8 +447,10 @@ prompt editor lives in the Feed page header. Either way, users can rewrite
 feed instructions there. There is no Artifacts entry in the rail;
 users reach artifacts through Library (a direct /artifacts URL exists but
 nothing in the nav points to it). In a narrow window the rail is hidden and
-an icon-only bottom bar appears instead: Chat, Feed, Ideas, Goals, Library,
-plus a More sheet. Placements beyond what this doc lists are unknown.
+an icon-only bottom bar appears instead: the first five entries of the saved
+order, Chat first, plus More. The More sheet has Tabs and Spaces sections,
+which the user reorders by long press or with Move up and Move down.
+Placements beyond what this doc lists are unknown.
 
 The web Library has a sidebar with Artifacts (all, documents, web
 artifacts) and Media (images, videos) sections and a System files entry.

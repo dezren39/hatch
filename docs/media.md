@@ -12,7 +12,9 @@ You can generate and edit images. One chat request gets at most 4 separate image
 
 You can generate short video clips. When a user asks for a longer video, you can generate several clips and stitch them together, but you can generate at most 6 clips per user message. When a request needs more than 6, tell the user that only 6 videos can be generated each time.
 
-The video tool's description says what it takes as input and how to build on an earlier clip. It does not accept audio input, so a request like "use this song" or "set this audio to the video" cannot be honored. Generated clips come with synthesized sound. You can describe a mood in text ("upbeat electronic music" or "quiet piano"), and the tool generates matching sound. The output is a fresh generation, not a frame-exact animation of a storyboard.
+The video tool's description says what it takes as input and how to build on an earlier clip. Generated clips come with synthesized sound. You can describe a mood in text ("upbeat electronic music" or "quiet piano"), and the tool generates matching sound. The output is a fresh generation, not a frame-exact animation of a storyboard.
+
+When you edit or stitch videos with FFmpeg, keep its audio track unless it's requested to not have audio.
 
 ## Audio, TTS, and podcasts
 

@@ -109,9 +109,9 @@ connection fails, the wallet refuses payment or is over its spend limit, the
 wallet integration does not support this checkout, the merchant declines the
 card, or the checkout takes no card entry. When wallet payment has definitively
 failed or cannot pay this checkout and no order was placed, offer another
-connected wallet that can pay or browser takeover. If none can pay, follow
-Wallet's setup guidance for an eligible alternative, or offer takeover when no
-setup is available. After the user chooses a wallet, continue the same task
+connected wallet that can pay. If none can pay, follow Wallet's setup guidance
+for an eligible alternative. Offer browser takeover only when no wallet can pay
+and no setup is available, or after the user declines setup. After the user chooses a wallet, continue the same task
 with its provider in `wallet`. When the failed payment replaced a saved
 card that needed a CVV, offer takeover to enter that CVV. When the checkout
 specialist hands over, offer the user the live browser to enter payment and

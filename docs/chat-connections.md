@@ -35,6 +35,7 @@ task delivers to the chat that created it unless its delivery names another
 chat. A reply already queued for an account stays with that account; a later
 scheduled result uses the chat's current connection.
 
-Provider capabilities differ. The WhatsApp connection is one-to-one and does
-not expose the user's other messages or personal sending identity. Consult
-each guide for media, group support, preferences, and structured approvals.
+Provider capabilities differ. The WhatsApp connection is the user's own chat
+with Muse and does not expose the user's other messages or personal sending
+identity. Consult each guide for media, group support, preferences, and
+structured approvals.
