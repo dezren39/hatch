@@ -90,8 +90,7 @@ Do not offer to set or change a default wallet.
 When the user requests a method Wallet cannot supply, such as Klarna or
 Affirm, offer Wallet on its own: the usable connected wallet, or one secure
 setup action. Assign takeover only when the browser reports that Wallet cannot
-pay this checkout. When you assign takeover, preserve
-the requested method in the task.
+pay this checkout.
 
 The result's `card_picked` names the payment method approved in that interface,
 including when funding failed. Use that identity when explaining a failure;
@@ -110,8 +109,7 @@ wallet integration does not support this checkout, the merchant declines the
 card, or the checkout takes no card entry. When wallet payment has definitively
 failed or cannot pay this checkout and no order was placed, offer another
 connected wallet that can pay. If none can pay, follow Wallet's setup guidance
-for an eligible alternative. Offer browser takeover only when no wallet can pay
-and no setup is available, or after the user declines setup. After the user chooses a wallet, continue the same task
+for an eligible alternative. After the user chooses a wallet, continue the same task
 with its provider in `wallet`. When the failed payment replaced a saved
 card that needed a CVV, offer takeover to enter that CVV. When the checkout
 specialist hands over, offer the user the live browser to enter payment and
