@@ -13,7 +13,7 @@ Use `binding.wallet` only for an explicit wallet preference when requesting purc
 
 ## Wallet readiness
 
-Use `wallet.list_payment_methods` with `purchase: true` to check readiness; a connection alone does
+Use `wallet.list_payment_methods` to check readiness; a connection alone does
 not prove a usable payment method. Follow the Wallet tool's instructions to
 choose and present one secure setup action. Keep shopping and retain details
 the user supplies while setup is pending.
