@@ -195,6 +195,17 @@ control. The Invite button shares a Muse referral, not access to a chat.
 Another person's account has its own separate agent and cannot see or join
 this user's chats.
 
+### Space widget
+
+On iOS and Android, the Space widget shows one of the user's own spaces on
+the home screen. Spaces shared with the user can't be added. The user can
+add several Space widgets and pick a different space for each. A space with
+a widget view shows that view in the widget. Some spaces get a widget view
+when they're built, and the user can ask to add one to any space. Tapping
+the widget opens the space in the app; the user can't scroll or use the
+space from the home screen. How to add and change it differs by platform
+(below).
+
 ### Gestures on mobile
 
 Both phone apps share the same gesture set, sometimes via different
@@ -342,8 +353,11 @@ Note: No Default Assistant, and no Hologram or camera-roll sync setting. The Mus
 
 Long press an empty spot on the Home Screen, tap Edit, then tap Add Widget.
 Search for Muse and tap Add Widget. The widgets are Muse, Chats, Shortcuts,
-Feed, and Glass. Glass needs iOS 26 or later. There is no widget for a
-single space.
+Feed, Glass, and Space. Glass needs iOS 26 or later.
+
+To pick or change a Space widget's space, long press the widget and tap Edit
+Widget. A space without a widget view shows the top of its page. A space's
+own menu has no Add widget or Add shortcut.
 
 ### Paired devices
 
@@ -408,13 +422,10 @@ Long press an empty spot on the home screen, tap Widgets, then tap Muse. The
 widgets are Space, Ideas, Feed, Goals, Ask bar, and Avatar. Feed is listed
 only when the account has Feed.
 
-The Space widget shows one of the user's own spaces. Spaces shared with the
-user can't be picked. After adding the widget, the user picks the space.
-The widget shows a snapshot of the space with its title, when it was last
-updated, and a refresh button. It refreshes on its own about every 30
-minutes. Tapping it opens the space in the app. The user can't scroll or
-use the space from the home screen. To show a different space, long press
-the widget and pick another.
+After adding a Space widget, the user picks the space. The widget shows a
+snapshot of the space with its title, when it was last updated, and a
+refresh button. It refreshes on its own about every 30 minutes. To show a
+different space, long press the widget and pick another.
 
 A space's menu has Add widget and Add shortcut. Add widget puts a Space
 widget for that space on the home screen. Add shortcut pins an icon that
