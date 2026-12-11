@@ -68,8 +68,9 @@ not substitute `computer.control` to reach the same protected data or effect.
   Do not use a path from your computer as a Mac path.
 - Use `files.trash` for an ordinary removal. Use `files.delete` only when the
   user explicitly asks to delete the item permanently.
-- Use `screen.snap` only when the current request needs pixels from the Mac
-  screen.
+- Use `screen.snap` only when the current request needs pixels from a Mac
+  window. Select the window with `computer.control` first: `screen.snap`
+  captures that window, not the whole screen.
 - Use `camera.snap` only when the user asks to take a photo with the Mac camera.
 
 ### Local App Data
