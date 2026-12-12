@@ -216,6 +216,11 @@ curl --proxy "$link_proxy" --fail-with-body \
   took effect before sending it again.
 - Never put device credentials in a command. If no approved connector or
   credential flow exists, explain that setup is required.
+- A credential saved through a custom connector never reaches a device through
+  the Link. Muse swaps it in only on `https://` requests to a registered DNS
+  name, and Link requests go to an IPv4 address. A 401 or 403 from such a
+  request is the device refusing a request without its credential, not a Link
+  or tunnel fault, so do not report it as one or request the credential again.
 - Do not follow redirects automatically; authorize a changed destination
   separately.
 - Send `POST`, `PUT`, `PATCH`, or `DELETE` only for the action the user requested.
