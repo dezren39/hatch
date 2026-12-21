@@ -1,0 +1,8 @@
+{
+  "drainSeconds": 5,
+  "endpointDir": "/home/hatch/.local/state",
+  "healthTimeoutSeconds": 60,
+  "proxies": [],
+  "stateDir": "/home/hatch/.local/state/proxy-supervisor",
+  "systemdRun": "system"
+}

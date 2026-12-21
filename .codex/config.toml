@@ -1,0 +1,3 @@
+[mcp_servers.mcpx]
+command = "mcpx"
+args = ["serve"]

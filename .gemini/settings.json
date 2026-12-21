@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "mcpx": {
+      "command": "mcpx",
+      "args": [
+        "serve"
+      ]
+    }
+  }
+}
