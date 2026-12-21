@@ -394,3 +394,9 @@ tools/lane-code-a-enqueue-6277.py
 # GGUF placeholder fixture (sparse, machine-generated stand-in)
 /tools/laptop-agent-cf-access.json
 /tools/models/qwen2.5-1.5b-instruct-q4_k_m.gguf
+
+# Backups and logs are not repo content (Drew, 2026-12-21).
+*.log
+*.tar
+*.tar.zst
+*.bundle
