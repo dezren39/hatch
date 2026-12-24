@@ -33,7 +33,7 @@ done
 # covered_by_lock_change <manifest-dir>: true if a changed
 # Cargo.lock sits in the manifest dir or an ancestor of it.
 covered_by_lock_change() {
-  dir=$1
+  local dir=$1
   while :; do
     case "$lock_dirs" in
       *" ${dir} "*) return 0 ;;
@@ -49,7 +49,7 @@ covered_by_lock_change() {
 # lockfile_on_disk <manifest-dir>: true if a Cargo.lock exists in
 # the manifest dir or an ancestor (checkout runs only).
 lockfile_on_disk() {
-  dir=$1
+  local dir=$1
   while :; do
     [ -e "${dir}/Cargo.lock" ] && return 0
     [ "$dir" = "." ] && return 1
