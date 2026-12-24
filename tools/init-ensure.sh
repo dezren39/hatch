@@ -440,6 +440,26 @@ fi
   done
 } 2>/dev/null || true
 
+# --- Fleet snapshot timer recovery (developing-today/code#22556) ---
+# Recover an existing system timer only on a seat where it is enabled.
+# Never start the service directly or revive a legacy Turso writer.
+{
+  fetch=/home/hatch/tools/fleet-fetch.py
+  if [ -f /etc/systemd/system/fleet-fetch.timer ] &&
+     [ -f /etc/systemd/system/fleet-fetch.service ] &&
+     [ "$(systemctl is-enabled fleet-fetch.timer)" = enabled ] &&
+     ! systemctl is-active --quiet fleet-fetch.timer; then
+    if grep -Fxq 'QUEUE_D1_URL = "https://d1-gateway.developing-today.workers.dev/db/fleet-queue"' "$fetch" &&
+       ! grep -Fq '.turso.io' "$fetch" &&
+       grep -Fxq "ExecStart=/usr/bin/python3 $fetch" /etc/systemd/system/fleet-fetch.service; then
+      systemctl start --no-block fleet-fetch.timer ||
+        echo "$(date -Is) init-ensure: fleet-fetch.timer start failed" >>"$LOG"
+    else
+      echo "$(date -Is) init-ensure: refusing fleet-fetch recovery until the D1 helper and service match" >>"$LOG"
+    fi
+  fi
+} 2>/dev/null || true
+
 # --- Nix boot-state assertion + repair (2026-11-30, xaltha, code#12752) ---
 # init.sh restores /nix, the wrapper, and the nixbld users at boot, but
 # nothing asserted that state afterwards: on this seat's 2026-11-30
