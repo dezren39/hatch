@@ -467,9 +467,9 @@ refresh_fetch_units() (
     if [[ -f "$dst/$unit" ]]; then
       # Historical Hatch blobs before the D1 guard and service PATH fix.
       case "$unit:$(git hash-object --no-filters "$dst/$unit")" in
-        fleet-fetch.service:a57cefa0d412bc4cb6541f001a5cd3e191038dc2|\
-        fleet-fetch.service:4eb4278c8df61f51ce142adcc3b031f79caa99d2|\
-        fleet-fetch.timer:f91464ca2cdeb6e74d011cafe97540fe58c93416) ;;
+        fleet-fetch.service:a57cefa0d412bc4cb6541f001a5cd3e191038dc2 | \
+          fleet-fetch.service:4eb4278c8df61f51ce142adcc3b031f79caa99d2 | \
+          fleet-fetch.timer:f91464ca2cdeb6e74d011cafe97540fe58c93416) ;;
         *) continue ;;
       esac
     fi
