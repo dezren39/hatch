@@ -441,24 +441,50 @@ fi
 } 2>/dev/null || true
 
 # --- Fleet snapshot timer recovery (developing-today/code#22556) ---
-# Recover an existing system timer only on a seat where it is enabled.
-# Never start the service directly or revive a legacy Turso writer.
-{
-  fetch=/home/hatch/tools/fleet-fetch.py
-  if [ -f /etc/systemd/system/fleet-fetch.timer ] &&
-     [ -f /etc/systemd/system/fleet-fetch.service ] &&
-     [ "$(systemctl is-enabled fleet-fetch.timer)" = enabled ] &&
-     ! systemctl is-active --quiet fleet-fetch.timer; then
-    if grep -Fxq 'QUEUE_D1_URL = "https://d1-gateway.developing-today.workers.dev/db/fleet-queue"' "$fetch" &&
-       ! grep -Fq '.turso.io' "$fetch" &&
-       grep -Fxq "ExecStart=/usr/bin/python3 $fetch" /etc/systemd/system/fleet-fetch.service; then
-      systemctl start --no-block fleet-fetch.timer ||
-        echo "$(date -Is) init-ensure: fleet-fetch.timer start failed" >>"$LOG"
-    else
-      echo "$(date -Is) init-ensure: refusing fleet-fetch recovery until the D1 helper and service match" >>"$LOG"
-    fi
+# Existing installs survive a checkout update. Refresh only recognized units
+# on the active system timer, never start a stopped timer or a second writer.
+refresh_fetch_units() (
+  src=/home/hatch/hatch-personal/scripts/fleet-units
+  dst=/etc/systemd/system
+  svc=fleet-fetch.service
+  timer=fleet-fetch.timer
+  systemctl is-active --quiet "$timer" || exit 0
+  [[ ! -L "$dst/$svc" && ! -L "$dst/$timer" ]] || exit 0
+  [[ -f "$src/check-fetch-d1.sh" ]] || exit 0
+  grep -Fxq "ExecStartPre=/bin/bash $src/check-fetch-d1.sh" "$src/$svc" || exit 0
+  grep -Eq "^Environment=PATH=.*:/home/hatch/tools(:|$)" "$src/$svc" || exit 0
+  # Require the original enable link if the unit file vanished after load.
+  if [[ ! -f "$dst/$timer" ]]; then
+    link=$dst/timers.target.wants/$timer
+    [[ -L "$link" && $(readlink -m "$link") == "$dst/$timer" ]] || exit 0
+  else
+    [[ $(systemctl is-enabled "$timer") == enabled ]] || exit 0
   fi
-} 2>/dev/null || true
+  [[ $(systemctl is-enabled "$svc") != masked* ]] || exit 0
+  changed=0
+  for unit in "$svc" "$timer"; do
+    cmp -s "$src/$unit" "$dst/$unit" && continue
+    if [[ -f "$dst/$unit" ]]; then
+      # Historical Hatch blobs before the D1 guard and service PATH fix.
+      case "$unit:$(git hash-object --no-filters "$dst/$unit")" in
+        fleet-fetch.service:a57cefa0d412bc4cb6541f001a5cd3e191038dc2|\
+        fleet-fetch.service:4eb4278c8df61f51ce142adcc3b031f79caa99d2|\
+        fleet-fetch.timer:f91464ca2cdeb6e74d011cafe97540fe58c93416) ;;
+        *) continue ;;
+      esac
+    fi
+    tmp=$(mktemp "$dst/.$unit.XXXXXX") || exit 1
+    if ! install -m 0644 "$src/$unit" "$tmp" || ! mv -T "$tmp" "$dst/$unit"; then
+      rm -f "$tmp"
+      exit 1
+    fi
+    changed=1
+  done
+  if [[ $changed == 1 || $(systemctl show "$svc" -p NeedDaemonReload --value) == yes ]]; then
+    systemctl daemon-reload || exit 1
+  fi
+)
+refresh_fetch_units 2>/dev/null || echo "$(date -Is) init-ensure: fleet-fetch refresh failed" >>"$LOG"
 
 # --- Nix boot-state assertion + repair (2026-11-30, xaltha, code#12752) ---
 # init.sh restores /nix, the wrapper, and the nixbld users at boot, but
