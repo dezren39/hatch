@@ -1,0 +1,50 @@
+name: renovate-lockfile-guard
+
+# Cargo edition of the hatch-personal guard (hatch-personal#194
+# ask 2): a Renovate bump is not merge-ready unless Cargo.lock
+# moves with the Cargo.toml. Runs on renovate/* PRs, re-checks
+# pushes to main as a backstop (hatch-personal#97: PR/schedule
+# triggers can silently never fire), and accepts a manual
+# changed-file list via workflow_dispatch for testing the guard
+# itself. Logic: scripts/renovate-lockfile-guard/check.sh.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      changed_files:
+        description: "Optional newline-separated changed-file list to test the guard against (instead of a git diff)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  lockfile-guard:
+    name: lockfile moves with manifest
+    if: startsWith(github.head_ref, 'renovate/') || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Fail manifest-only bumps
+        env:
+          CHANGED_FILES: ${{ inputs.changed_files }}
+        run: |
+          set -euo pipefail
+          if [ -n "${CHANGED_FILES:-}" ]; then
+            printf '%s\n' "$CHANGED_FILES"
+          else
+            case "${{ github.event_name }}" in
+              pull_request) git diff --name-only "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" ;;
+              push) if git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then git diff --name-only "${{ github.event.before }}...${{ github.event.after }}"; else git diff --name-only HEAD~1...HEAD; fi ;;
+              *) git diff --name-only HEAD~1...HEAD ;;
+            esac
+          fi | bash scripts/renovate-lockfile-guard/check.sh
