@@ -1,0 +1,53 @@
+{
+ "title": "Design pass: build-time defaults file for id network defaults (#5916)",
+ "priority": 40,
+ "dedupe_key": "repo-health:v1:fix:developing-today/code:issue:5916",
+ "payload": {
+  "schema": "repo-task/v1",
+  "source": "triage-16801",
+  "repo": "developing-today/code",
+  "issue": {
+   "number": 5916,
+   "url": "https://github.com/developing-today/code/issues/5916"
+  },
+  "kind": "small_fix",
+  "problem": "# Design pass: build-time defaults file for id network defaults (issue #5916)\n\nIssue #5916 carries Drew's requirement verbatim (peer-discovery plan review, 2026-03-23): an optional JSON file at build time that populates the network defaults so the built binary is equivalent to the hardcoded-const build; a build flag to replace instead of append; serve-launch flags can add values on top; a flag to skip defaults entirely. Two of the confirmed trio already landed (`--no-gossip`, mDNS lookup); this file did not.\n\n## Verified current state (2026-11-14, supersedes the issue's 2026-11-04 snapshot where noted)\n\n- `DEFAULT_TOPIC` / `DEFAULT_TOPIC_SECRET` are `pub const` in `pkgs/id/crates/id-core/src/discovery.rs` (line ~54), consumed as a pair by `resolve_config` (#4756 is the pairing-bug lesson: the pair must keep resolving as a pair).\n- A `build.rs` now exists at `pkgs/id/build.rs`, but it serves the root `id` package's frontend-asset setup only (#7152) \u2014 `id-core`, where the network constants live, still has no build script, and no defaults-file mechanism exists anywhere in the tree. The design must decide explicitly whether the defaults mechanism lives in id-core (new build.rs there), reuses/extends the root build.rs, or avoids build scripts entirely \u2014 do not assume the issue's \"no build.rs\" premise.\n\n## Deliverable\n\nA design record \u2014 a `doc/` file linked from #5916, or the full record as an agent-note comment on #5916 (task-10487 pattern) \u2014 settling, per the issue's \u00a71\u20135 and open questions:\n\n1. **File format + contents:** the JSON shape; the v1 scope decision (topic/secret only vs the full network set \u2014 relays, DNS/discovery endpoints, gossip default \u2014 with the audit list of hardcoded network defaults the design actually found); the equivalence property (file-built binary's effective defaults \u2261 const-built) and how it is tested.\n2. **Replace vs append:** granularity (one build flag vs per-list keys in the file), and where the choice is recorded.\n3. **Embedding mechanics:** answer Drew's literal question (string embed + lazy parse vs build.rs codegen of typed consts vs `include!` of generated source vs const-format parsing) against: compile-time validation (malformed file fails the build, not first run), binary size/startup, and how the Nix build supplies the file without exploding the build matrix (flake input / env var / `--cfg`).\n4. **Runtime composition:** one documented precedence cascade consistent with `resolve_config`'s existing steps \u2014 build-time defaults (file or consts) \u2192 serve-launch additive flags \u2192 `--no-default-*` skip flags \u2014 with topic/secret pair atomicity preserved.\n5. **Provenance:** how a built binary reports its defaults' origin (pure consts / file + hash / replaced vs appended), e.g. in a version/about surface.\n6. Whether the file format is the same JSON shape as runtime config (one file serving build-time and serve-time) \u2014 decide, with reasons.\n\n## Acceptance\n\n- [ ] Record exists and is linked from #5916; an implementer can build the mechanism without further design decisions.\n- [ ] The build.rs question is answered against the verified current state (root-package frontend build.rs vs id-core), not the issue's stale premise.\n- [ ] No implementation code in this task; implementation slices, if any, filed/linked as separate issues from #5916.\n",
+  "priority_reason": "Self-contained design brief in Drew s own words; unblocks private-network/intranet builds (#5683 consumer) that currently require patching Rust source to change network defaults.",
+  "evidence": [
+   "issue #5916: full design brief (format, replace/append, embedding mechanics, runtime composition, provenance)",
+   "pkgs/id/crates/id-core/src/discovery.rs line ~54: DEFAULT_TOPIC/DEFAULT_TOPIC_SECRET consts (verified on main 2026-11-14)",
+   "pkgs/id/build.rs exists for frontend assets only; id-core has no build script (verified 2026-11-14)"
+  ],
+  "acceptance": [
+   "design record exists and is linked from #5916 (doc/ file or agent-note comment)",
+   "all five sections + open questions of #5916 settled; equivalence property and its test stated",
+   "no implementation code in this task"
+  ],
+  "tests": [
+   "design only; no code in this task"
+  ],
+  "context_refs": [
+   "https://github.com/developing-today/code/issues/5916",
+   "https://github.com/developing-today/code/issues/4756"
+  ],
+  "scope": {
+   "include": [
+    "the design record for #5916",
+    "issue #5916 comment linking the record"
+   ],
+   "exclude": [
+    "any implementation code",
+    "changing resolve_config behaviour"
+   ]
+  },
+  "risk": {
+   "level": "low",
+   "flags": []
+  },
+  "timebox_minutes": 45,
+  "dedupe": {
+   "checked_at": "2026-11-14T13:36:00Z",
+   "basis": "no design record or design-pass task for #5916 found; issue still task/triage"
+  }
+ }
+}

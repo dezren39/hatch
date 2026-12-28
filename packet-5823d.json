@@ -1,0 +1,53 @@
+{
+ "title": "Design pass: currency backend port + invariant suite contract (#5823)",
+ "priority": 40,
+ "dedupe_key": "repo-health:v1:fix:developing-today/code:issue:5823",
+ "payload": {
+  "schema": "repo-task/v1",
+  "source": "triage-16767",
+  "repo": "developing-today/code",
+  "issue": {
+   "number": 5823,
+   "url": "https://github.com/developing-today/code/issues/5823"
+  },
+  "kind": "small_fix",
+  "problem": "# Design pass: currency backend port + invariant test suite contract (issue #5823, parent #5676)\n\n## Settled context (do NOT re-decide)\n\nParent #5676 fixes the staged path (Stage A Redis hot store \u2192 Stage B multi-Turso \u2192 Stage C TigerBeetle), the governing principles (no backend concept leaks into the user-facing API; double-entry invariants are backend-independent; swap-don't-rewrite via a port), the interfaces that must not change across stages (transfer API with idempotency key, balance/history queries, hold/capture/release if supported; #2063 conversion integration; #2290 RateAuthorisation attached to every converted transfer; posting events), and the correctness programme (one invariant suite run against EVERY adapter; property/model-based testing vs an in-memory reference ledger; reconciliation checker; per-stage load envelopes). Currencies v1 is designed (#2043, closed) and implemented (#5522, closed). Sibling stage designs: #5824 Stage A (closed), #5825 autoscaling, #5826 Stage B, #5827 Stage C, #5828 conversion/RateAuthorisation, #5829 verification programme (closed).\n\n## Local idiom to follow (verified 2026-11-14)\n\nThe codebase already has the port pattern: `pkgs/id/crates/id-store/src/store_traits.rs` defines `EventStoreBackend` (trait, Send+Sync) and `pkgs/id/crates/id-store/tests/store_traits.rs` carries shared contract tests implementations must pass. The currency port record should adopt the same shape \u2014 a trait in the appropriate crate plus a shared conformance suite any adapter runs \u2014 rather than inventing a new mechanism. First step of the pass: survey where v1 currency state actually lives today (registry/factory/gateway work #2317\u2013#2321, #2062 control plane) so the port is drawn around the real seams, not the imagined ones.\n\n## Deliverable\n\nA design record \u2014 a `doc/` file linked from #5823, or the full record as an agent-note comment on #5823 (task-10487 pattern) \u2014 settling:\n\n1. **The port surface:** the exact operation set a currency backend must implement (create transfer with idempotency key; balance query; history query; hold/capture/release \u2014 included or explicitly excluded with reason; conversion multi-leg posting as one atomic unit; authorisation record attachment), each operation's failure semantics (which failures are retryable, what idempotent replay returns), and what is deliberately NOT in the port (backend-specific tuning, stage-specific storage layout).\n2. **The invariant suite contract:** the named test list an adapter must pass to be called a currency backend \u2014 balanced postings; atomicity under injected crashes at each posting step; idempotent retries (same key, same result, no double-post); concurrent-transfer races on one account; no lost committed transfers across store loss/restart; model-based random transfer sequences checked against the reference ledger \u2014 plus how the suite is packaged so Stages A/B/C adapters all run the identical suite (the #5829 programme is the consumer; do not re-decide its verdicts).\n3. **Stage-mapping notes:** how each stage's known hard part surfaces through the port without leaking \u2014 Stage A write-through/reconciliation with the regular store; Stage B cross-DB transfers (two-phase/saga) behind the same atomic-posting operation; Stage C TigerBeetle pending/post/void mapping. (Detailed stage designs live in #5824/#5826/#5827 \u2014 this record defines the contract they conform to, and flags any point where a stage cannot honour it.)\n4. Rejected alternatives (e.g. port per stage, async-only port, events-only port) with reasons, and the invariants implementation must hold, per the filing's decision-record requirement.\n\n## Acceptance\n\n- [ ] Record exists and is linked from #5823; port surface + failure semantics + invariant suite list are concrete enough to implement Stage A's adapter against without further design decisions.\n- [ ] No parent (#5676) decision is re-decided; conflicts with #5824/#5826/#5827/#5828 designs are flagged on #5823 explicitly.\n- [ ] No implementation code in this task; implementation slices, if any, filed/linked as separate issues from #5823.\n",
+  "priority_reason": "Keystone design for the #5676 currency scaling decomposition: the port + invariant suite contract is what Stages A/B/C (#5824/#5826/#5827) conform to and what the #5829 verification programme consumes; its absence blocks coherent stage design.",
+  "evidence": [
+   "issue #5823: design ticket for the backend port + invariant test suite contract",
+   "issue #5676 parent: staged path, governing principles, invariant suite programme fixed",
+   "pkgs/id/crates/id-store/src/store_traits.rs: EventStoreBackend trait + tests/store_traits.rs shared contract tests - the local port idiom (verified on main 2026-11-14)"
+  ],
+  "acceptance": [
+   "design record exists and is linked from #5823 (doc/ file or agent-note comment)",
+   "port surface, failure semantics, and named invariant suite list are implementation-ready",
+   "no #5676 decision re-decided; conflicts with sibling stage designs flagged on #5823"
+  ],
+  "tests": [
+   "design only; no code in this task"
+  ],
+  "context_refs": [
+   "https://github.com/developing-today/code/issues/5823",
+   "https://github.com/developing-today/code/issues/5676"
+  ],
+  "scope": {
+   "include": [
+    "the design record for #5823",
+    "issue #5823 comment linking the record"
+   ],
+   "exclude": [
+    "any implementation code",
+    "re-deciding #5676 or sibling stage designs"
+   ]
+  },
+  "risk": {
+   "level": "low",
+   "flags": []
+  },
+  "timebox_minutes": 45,
+  "dedupe": {
+   "checked_at": "2026-11-14T13:24:00Z",
+   "basis": "issue #5823 has never had a design-pass task; earlier triage (task 15274) covered only the parent umbrella"
+  }
+ }
+}
